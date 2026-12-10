@@ -53,7 +53,7 @@ dev_purge:
 
 .PHONY: test_db
 test_db:
-	@echo "generating test database in current workgin dir"
+	@echo "generating test database in current working dir"
 	python3 ./xsqlite/test/make_test_db.py
 
 .PHONY: clean
