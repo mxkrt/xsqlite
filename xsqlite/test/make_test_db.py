@@ -145,6 +145,15 @@ def generate_testdb():
         con.commit()
         log.write(f'[commit]\n')
 
+        # change the contents of 10 records
+        for i in range(2000, 2500, 50):
+            cur.execute('UPDATE table_one SET name = ? WHERE id = ?',
+                        (f"modify_{i}", i))
+            log.write(f'UPDATE:\ttable_one\t{i}\tmodify_{i}\n')
+
+        con.commit()
+        log.write(f'[commit]\n')
+
         # add a final record and delete 5 records without commit, to force uncommitted frame
         i = 15001
         blb = random.randbytes(50)
@@ -153,7 +162,7 @@ def generate_testdb():
         nmbr = random.randint(0,2**63)
         cur.execute("INSERT INTO table_one VALUES(?,?,?,?,?,?,?)",(i, i*2, f"record_{i}", txt, nmbr, real, sqlite3.Binary(blb),))
         log.write(f'INSERT:\ttable_one\t{i}\t{i*2}\trecord_{i}\t{txt}\t{nmbr}\t{real}\t{binascii.hexlify(blb)}\n')
- 
+
         # delete 5 random records
         for i in range(0, 5):
             id_ = random.randint(300,15000)
