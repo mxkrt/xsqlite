@@ -718,7 +718,7 @@ class Database():
                     cell = page.cells[cnum]
                     pload = s._payload(cell)
                     rec = recordformat(pload, 0)
-                    yield _rowidrecord_t(page.pagenum, page.offset,
+                    yield _rowidrecord_t(page.pagenumber, page.offset,
                                          page.pagesource, cnum,
                                          rowid, rec.header, rec.body)
 
@@ -746,7 +746,7 @@ class Database():
             cell = page.cells[cnum]
             pload = s._payload(cell)
             rec = recordformat(pload, 0)
-            return _rowidrecord_t(page.pagenum, page.offset,
+            return _rowidrecord_t(page.pagenumber, page.offset,
                                   page.pagesource, cnum,
                                   rowid, rec.header, rec.body)
 

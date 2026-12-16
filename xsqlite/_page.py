@@ -46,7 +46,7 @@ class Page():
         # check if the required fields are set
         if not hasattr(s, "_data"):
             raise ValueError("Page: data not initialized")
-        if not hasattr(s, "pagenum"):
+        if not hasattr(s, "pagenumber"):
             raise ValueError("Page: pagenumber not initialized")
         if not hasattr(s, "offset"):
             raise ValueError("Page: offset not initialized")
@@ -133,13 +133,14 @@ _freeblock_t = _nt('freeblock',
 class BtreePage(Page):
     ''' Class representing a Btree Page '''
 
-    def __init__(s, data, offset, pagenum, pagesize, pagesource, usablepagesize):
+    def __init__(s, data, offset, pagenumber, pagesize, pagesource,
+                 usablepagesize):
         ''' initialize a btree page from given data at given offset
 
         Arguments:
         - data           : data containing the btree page at given offset
         - offset         : offset of the btree page structure
-        - pagenum        : the pagenumber (derived from offset or wal frame)
+        - pagenumber     : the pagenumber (derived from offset or wal frame)
         - pagesize       : the size of the page (derived from database header)
         - pagesource     : PageSource value (DatabaseFile or WalFile)
         - usablepagesize : usable page size as calculated from database header
@@ -148,12 +149,12 @@ class BtreePage(Page):
         s._data = data
         s.offset = offset
         s.size = pagesize
-        s.pagenum = pagenum
+        s.pagenumber = pagenumber
         s.pagesource = pagesource
         s.usablepagesize = usablepagesize
 
         # relative offset of header (mostly 0, except for page 1)
-        if pagenum == 1:
+        if pagenumber == 1:
             s.header_offset = 100
         else:
             s.header_offset = 0
@@ -186,7 +187,6 @@ class BtreePage(Page):
         # initialize superclass
         super().__init__()
 
-
     def _parse_cells(s):
         ''' Parse the cells in the current Btree Page '''
 
@@ -207,7 +207,6 @@ class BtreePage(Page):
         elif s.pagetype == PageType.IndexBtreeLeaf:
             s.cells = [s._parse_index_leaf_cell(cp) for cp in s.cell_pointers]
 
-
     def cell_by_rowid(s, rowid):
         ''' API function to return cell for given rowid '''
 
@@ -218,7 +217,6 @@ class BtreePage(Page):
             raise ValueError(f"No allocated record with ROWID {rowid} on this page")
 
         return s.cells[s.rowidmap[rowid]]
-
 
     def _parse_pageheader(s):
         ''' Parse the pageheader of the BtreePage '''
@@ -278,7 +276,6 @@ class BtreePage(Page):
         if s.fragmented_freebytes > (s.usablepagesize - cellarea):
             raise ValueError('free byte count exceeds cell content area size.')
 
-
     def _parse_cell_pointers(s):
         ''' Parse the cellpointer area of the BtreePage '''
 
@@ -289,7 +286,6 @@ class BtreePage(Page):
         cpointers = _unpack_from(fmt, s._data, offset)
         # cellpointer value 0 means 65536
         s.cell_pointers = [65536 if p == 0 else p for p in cpointers]
-
 
     def _inline_payload_size(s, payloadsize):
         ''' Calculates the inline size for the given payloadsize.
@@ -350,7 +346,6 @@ class BtreePage(Page):
                 # the fileformat says X here. Used M instead, docs seem wrong!
                 return M
 
-
     def _parse_table_interior_cell(s, cell_offset):
         ''' Parse bytes at given offset in page as Table B-Tree Interior Cell
 
@@ -371,7 +366,6 @@ class BtreePage(Page):
         key, key_width = varint(s._data, offset + 4)
         cellsize = 4 + key_width
         return _table_interior_cell_t(lcp, key, cell_offset, cellsize)
-
 
     def _parse_table_leaf_cell(s, cell_offset):
         ''' Parse bytes at given offset as Table B-Tree Leaf Cell
@@ -416,7 +410,6 @@ class BtreePage(Page):
 
         return _table_leaf_cell_t(payloadsize, rowid, fop, cell_offset,
                                   ipstart, cellsize, payload)
-
 
     def _parse_index_interior_cell(s, cell_offset):
         ''' Parse bytes at given offset as Index B-Tree Interior Cell
@@ -465,7 +458,6 @@ class BtreePage(Page):
         return _index_interior_cell_t(lcp, payloadsize, fop, cell_offset,
                                       ipstart, cellsize, payload)
 
-
     def _parse_index_leaf_cell(s, cell_offset):
         ''' Parse bytes at given offset as Index B-Tree Leaf Cell
 
@@ -509,7 +501,6 @@ class BtreePage(Page):
         return _index_leaf_cell_t(payloadsize, fop, cell_offset, ipstart,
                                   cellsize, payload)
 
-
     def _parse_freeblock(s, fb_offset):
         ''' Parse data at given offset as freeblock
 
@@ -531,7 +522,6 @@ class BtreePage(Page):
         fb_data = s._data[offset+4:offset+size]
 
         return _freeblock_t(fb_offset, next_fb, size, fb_offset+4, fb_data)
-
 
     def freeblocks(s):
         ''' Parse the freeblocks on this BtreePage '''
@@ -562,13 +552,13 @@ class BtreePage(Page):
 class FreeListTrunkPage(Page):
     ''' Class representing a Freelist Trunk Page '''
 
-    def __init__(s, data, offset, pagenum, pagesize, pagesource, usablepagesize):
+    def __init__(s, data, offset, pagenumber, pagesize, pagesource, usablepagesize):
         ''' initialize a FreeListTrunkPAge from given data at given offset
 
         Arguments:
         - data           : data containing the page at given offset
         - offset         : offset of the page structure
-        - pagenum        : the pagenumber (derived from offset or wal frame)
+        - pagenumber     : the pagenumber (derived from offset or wal frame)
         - pagesize       : the size of the page (derived from database header)
         - pagesource     : PageSource value (DatabaseFile or WalFile)
         - usablepagesize : usable page size as calculated from database header
@@ -577,7 +567,7 @@ class FreeListTrunkPage(Page):
         s._data = data
         s.offset = offset
         s.size = pagesize
-        s.pagenum = pagenum
+        s.pagenumber = pagenumber
         s.pagesource = pagesource
         s.usablepagesize = usablepagesize
 
@@ -610,17 +600,16 @@ class FreeListTrunkPage(Page):
         # initialize superclass
         super().__init__()
 
-
 class FreeListLeafPage(Page):
     ''' Class representing a Freelist Leaf Page '''
 
-    def __init__(s, data, offset, pagenum, pagesize, pagesource, usablepagesize):
+    def __init__(s, data, offset, pagenumber, pagesize, pagesource, usablepagesize):
         ''' initialize a FreeListLeafPage from given data at given offset
 
         Arguments:
         - data           : data containing the page at given offset
         - offset         : offset of the page structure
-        - pagenum        : the pagenumber (derived from offset or wal frame)
+        - pagenumber     : the pagenumber (derived from offset or wal frame)
         - pagesize       : the size of the page (derived from database header)
         - pagesource     : PageSource value (DatabaseFile or WalFile)
         - usablepagesize : usable page size as calculated from database header
@@ -629,7 +618,7 @@ class FreeListLeafPage(Page):
         s._data = data
         s.offset = offset
         s.size = pagesize
-        s.pagenum = pagenum
+        s.pagenumber = pagenumber
         s.pagesource = pagesource
         s.usablepagesize = usablepagesize
         s.pagetype = PageType.FreelistLeaf
@@ -641,10 +630,9 @@ class FreeListLeafPage(Page):
         # Freelist Leaf Pages are unmodified, but unallocated,
         # attempt to parse the page as a Btree Page
         try:
-            s.detected_page = BtreePage(s._data, s.offset, s.pagenum, s.size,
+            s.detected_page = BtreePage(s._data, s.offset, s.pagenumber, s.size,
                                         s.pagesource, s.usablepagesize)
         except:
-            raise ValueError("Work in progress, detect other page types?")
             s.detected_page = None
 
         # initialize superclass
@@ -659,22 +647,22 @@ class FreeListLeafPage(Page):
 class OverflowPage(Page):
     ''' Class representing a Payload Overflow Page '''
 
-    def __init__(s, data, offset, pagenum, pagesize, pagesource, usablepagesize):
+    def __init__(s, data, offset, pagenumber, pagesize, pagesource, usablepagesize):
         ''' initialize an Overflow Page from given data at given offset
 
         Arguments:
-        - data           : data containing the page at given offset
-        - offset         : offset of the page structure
-        - pagenum        : the pagenumber (derived from offset or wal frame)
-        - pagesize       : the size of the page (derived from database header)
-        - pagesource     : PageSource value (DatabaseFile or WalFile)
-        - usablepagesize : usable page size as calculated from database header
-       '''
+         - data           : data containing the page at given offset
+         - offset         : offset of the page structure
+         - pagenumber     : the pagenumber (derived from offset or wal frame)
+         - pagesize       : the size of the page (derived from database header)
+         - pagesource     : PageSource value (DatabaseFile or WalFile)
+         - usablepagesize : usable page size as calculated from database header
+        '''
 
         s._data = data
         s.offset = offset
         s.size = pagesize
-        s.pagenum = pagenum
+        s.pagenumber = pagenumber
         s.pagesource = pagesource
         s.usablepagesize = usablepagesize
         s.pagetype = PageType.PayloadOverflow
@@ -688,7 +676,6 @@ class OverflowPage(Page):
         s.contents_size = s.usablepagesize - 4
         # initialize superclass
         super().__init__()
-
 
     def get_contents(s):
         ''' return the contents stored in this overflow page
@@ -707,13 +694,13 @@ class OverflowPage(Page):
 class GenericPage(Page):
     ''' Class representing a Generic Page '''
 
-    def __init__(s, data, offset, pagenum, pagesize, pagesource, usablepagesize):
+    def __init__(s, data, offset, pagenumber, pagesize, pagesource, usablepagesize):
         ''' initialize a GenericPage from given data at given offset
 
         Arguments:
         - data           : data containing the page at given offset
         - offset         : offset of the page structure
-        - pagenum        : the pagenumber (derived from offset or wal frame)
+        - pagenumber     : the pagenumber (derived from offset or wal frame)
         - pagesize       : the size of the page (derived from database header)
         - pagesource     : PageSource value (DatabaseFile or WalFile)
         - usablepagesize : usable page size as calculated from database header
@@ -722,7 +709,7 @@ class GenericPage(Page):
         s._data = data
         s.offset = offset
         s.size = pagesize
-        s.pagenum = pagenum
+        s.pagenumber = pagenumber
         s.pagesource = pagesource
         s.usablepagesize = usablepagesize
         s.pagetype = PageType.FreelistLeaf
@@ -733,10 +720,9 @@ class GenericPage(Page):
 
         # attempt to parse the page as a Btree Page
         try:
-            s.detected_page = BtreePage(s._data, s.offset, s.pagenum, s.size,
+            s.detected_page = BtreePage(s._data, s.offset, s.pagenumber, s.size,
                                         s.pagesource, s.usablepagesize)
         except:
-            raise ValueError("Work in progress, detect other page types?")
             s.detected_page = None
 
         # initialize superclass

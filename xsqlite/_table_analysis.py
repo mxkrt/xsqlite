@@ -18,7 +18,6 @@ from enum import Enum as _Enum
 import re as _re
 from itertools import chain as _chain
 
-from . import _structures
 from . import _exceptions
 from . import _export
 from . import _database
