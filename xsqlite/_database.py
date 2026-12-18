@@ -28,6 +28,9 @@ from ._record import recordformat
 _rowidrecord_t = _nt('rowidrecord', 'pagenum pageoffset pagesource '
                                     'cellnum rowid header body')
 
+# a namedtuple to represent cell overflow
+_overflow_t = _nt('overflow', 'data slack overflowpages')
+
 
 class Database():
     ''' class representing a SQLite3 database '''
@@ -61,7 +64,9 @@ class Database():
         # parse the database header from page 1
         if s.is_page_visible_in_wal(1) is True:
             hdr_frame = s.walfile.get_visible_page_frame(1)
-            s.header = s._parse_header(hdr_frame.contents[0:100])
+            start = hdr_frame.contents_offset
+            end = start + 100
+            s.header = s._parse_header(s.walfile.data[start:end])
         else:
             s.header = s._parse_header(s.data[0:100])
 
@@ -615,28 +620,32 @@ class Database():
             raise ValueError('Given rootpage is not a Table Btree Page')
 
 
-    def _payload_overflow(s, cell):
-        ''' return payload overflow for given parsed cell
+    def get_payload_overflow(s, cell):
+        ''' Get the payload overflow for the given parsed cell 
+
+        Arguments:
+        cell     : cell object (table_leaf_cell or index_leaf_cell)
+
+        Returns:
+        overflow : overflow namedtuple consisting of data, list of overflow
+                   pages and optional overflow slack
         '''
 
         if cell.payloadsize <= len(cell.inline_payload):
             if cell.first_overflow_page is not None:
-                raise ValueError('inconsistency in payloadsize and overflow')
+                raise ValueError('unexpected first_overflow_page')
             return None
 
         # if we get here, we expect overflow
         if cell.first_overflow_page is None:
-            raise ValueError('missing first_overflow_page number')
-
-        # a namedtuple to represent the overflow
-        _overflow_t = _nt('overflow', 'data slack overflowpages')
+            raise ValueError('missing first_overflow_page')
 
         # collect the required overflow in a bytearray
         data = bytearray()
-        # The toread parameter is used to check if overflow chain ends at the same
-        # moment at which enough bytes are read. In addition, it is used to
-        # separate payload from slack if the payload doesn't end at the last byte
-        # of the last overflow page.
+        # The toread parameter is used to check if overflow chain ends at the
+        # same moment at which enough bytes are read. In addition, it is used
+        # to separate payload from slack if the payload doesn't end at the last
+        # byte of the last overflow page.
         toread = cell.payloadsize - len(cell.inline_payload)
 
         # the last overflow may theoretically have slack
@@ -672,11 +681,11 @@ class Database():
         return _overflow_t(bytes(data), slack, opages)
 
 
-    def _payload(s, cell):
+    def get_payload(s, cell):
         ''' return payload bytes for given cell, including optional overflow
         '''
 
-        overflow = s._payload_overflow(cell)
+        overflow = s.get_payload_overflow(cell)
         if overflow is None:
             return cell.inline_payload
         else:
@@ -716,7 +725,7 @@ class Database():
                 for rowid in sorted(page.rowidmap.keys()):
                     cnum = page.rowidmap[rowid]
                     cell = page.cells[cnum]
-                    pload = s._payload(cell)
+                    pload = s.get_payload(cell)
                     rec = recordformat(pload, 0)
                     yield _rowidrecord_t(page.pagenumber, page.offset,
                                          page.pagesource, cnum,
@@ -744,7 +753,7 @@ class Database():
         if rowid in page.rowidmap:
             cnum = page.rowidmap[rowid]
             cell = page.cells[cnum]
-            pload = s._payload(cell)
+            pload = s.get_payload(cell)
             rec = recordformat(pload, 0)
             return _rowidrecord_t(page.pagenumber, page.offset,
                                   page.pagesource, cnum,

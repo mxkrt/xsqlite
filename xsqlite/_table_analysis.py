@@ -310,7 +310,6 @@ def _observed_typecodes(tcodes):
             counters[idx].update([tcode])
     return counters
 
-
 def _observation_based_allowed_serialtypes(typecode_counters, expand_numeric=False):
     ''' convert typecode list to set of allowed serialtypes per column '''
 
