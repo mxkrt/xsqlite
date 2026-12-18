@@ -2,7 +2,7 @@
 
 The purpose of this module is to analyse the allocated data and the schema of
 the provided table in order to determine properties of the stored records.
-These properties can be used to optimize the various recovery strategies.
+These properties are used to optimize the various recovery strategies.
 
 Copyright (c) 2014-2026 Netherlands Forensic Institute - MIT License
 Copyright (c) 2025-2026 mxkrt@lsjam.nl - MIT License
@@ -14,19 +14,23 @@ from collections import Counter as _Counter
 from struct import pack as _pack
 import statistics as _statistics
 from enum import Enum as _Enum
-#import bitstring as _bitstring
-import re as _re
-from itertools import chain as _chain
 
 from . import _exceptions
 from . import _export
 from . import _database
 
 from ._varint import tovarint as _tovarint
+from ._page import PageType as _PageType
+from ._record import recordheader as _recordheader
+
+cell_info_t = _nt('cell_info', 'pagenumber pageoffset pagesource '
+                               'cellnumber parsed_cell')
 
 
-def determine_recovery_parameters(db, tablename, minimal_record_count=30, ignore_last_cols=None):
-    ''' Returns properties of allocated records that can aid in filtering false positive headers
+def determine_recovery_parameters(db, tablename, minimal_record_count=30, 
+                                  ignore_last_cols=None):
+
+    ''' Returns properties of allocated records in the given table
 
     If less than minimum_record_count allocated records exist, the function
     will raise an exception. In this case you can lower this number or,
@@ -260,10 +264,9 @@ def _schema_based_allowed_serialtypes(db, tablename):
 def _scan_btree_typecodes(db, rootpagenumber):
     ''' yield serial typecodes for allocated records in btree with the given rootpage '''
 
-    recheaders = db.recordheaders(db.cellwalker(rootpagenumber))
-    tcodes = (tuple(r.parsed_recordheader.serialtypes) for r in recheaders)
-    for tc in tcodes:
-        yield tc
+    recheaders = recordheaders(db, cellwalker(db, rootpagenumber))
+    for r in recheaders:
+        yield r.serialtypes
 
 
 def _observed_typecodes(tcodes):
@@ -504,3 +507,37 @@ def _determine_added_columns(observations_per_column):
     return added_columns
 
 
+def recordheaders(db, cls):
+        ''' Generates sequence of recordheaders from a sequence of logical cells.
+
+        The sequence of logical cells can be generated using the _logical.cells()
+        function.
+
+        A logical recordheader is a thin wrapper around the recordheader as returned by
+        _structures.recordheader(), which includes the pagenumber and cellnumber in
+        which the recordheader exists
+
+        Arguments:
+        cls            : a sequence of cells
+        '''
+
+        for c in cls:
+            data = db.get_payload(c.parsed_cell)
+            yield _recordheader(data, 0)
+            #, c.cellnumber, c.pagenumber
+
+
+def cellwalker(db, rootpagenumber):
+    ''' Generates logical cells for a (sub)tree starting at rootpagenumber
+
+    A logical cell is a thin wrapper around the cell as returned by
+    _structures.cell(), which includes the pagenumber, cellnumber and a
+    function to retrieve the cell payload.
+    '''
+
+    tree = db.btreewalker(rootpagenumber)
+
+    for pg in tree:
+        if pg.pagetype == _PageType.TableBtreeLeaf or pg.pagetype == _PageType.IndexBtreeLeaf:
+            for idx, c in enumerate(pg.cells):
+                yield cell_info_t(pg.pagenumber, pg.offset, pg.pagesource, idx, c)

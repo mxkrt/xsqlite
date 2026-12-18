@@ -363,8 +363,29 @@ def _freespace_walker(db, rootpagenumber):
 def _allocated_walker(db, rootpagenumber):
     ''' yields AllocatedCell objects for testing purposes '''
 
-    for cell in db.cellwalker(rootpagenumber):
-        yield AllocatedCell(cell)
+    tree = s.btreewalker(rootpagenumber)
+
+    for pg in tree:
+        if pg.pagetype == PageType.TableBtreeLeaf:
+            for idx, c in enumerate(pg.cells):
+                pload = db.payload(c)
+                yield AllocatedCell(Cell(c, pload, idx, pg.pagenum, pg.offset,
+                                         pg.pagesource))
+
+
+class Cell():
+    ''' wrapper for parsed cell with some extra meta-data '''
+
+    def __init__(s, parsed_cell, payload, cellnumber, pagenumber=None, pageoffset=None, pagesource=None):
+        ''' initialize Cell object, optionally setting pagenumber '''
+
+        s.pagenumber = pagenumber
+        s.pageoffset = pageoffset
+        s.pagesource = pagesource
+        s.cellnumber = cellnumber
+        s.parsed_cell = parsed_cell
+        s.payload = payload
+
 
 
 
@@ -1727,3 +1748,6 @@ class RecoveredRecord:
         s.body = parsed.body
         s.is_partial = True
         s.last_column_is_truncated = truncated
+
+
+
