@@ -114,7 +114,7 @@ class RecordViewer():
         s._forensic_view = _nt('forensic_view', 'recovered recovery_type recovery_source '
                                                 'scan_filter_result recheader_result is_partial '
                                                 'last_col_is_truncated scan_match_offset prepended '
-                                                'decode_errors has_overflow '
+                                                'decode_errors has_overflow overflow_pages '
                                                 'pagenumber pagesource cellnumber '
                                                 'pageoffset recordoffset '
                                                 'headersize consumed_bytes totalsize '
@@ -268,7 +268,7 @@ class RecordViewer():
         return s._forensic_view(recovered, recovery_type, recovery_source,
                                 scan_filter_result, recordheader_result, is_partial,
                                 lastcol_is_truncated, scan_match_offset, prepended,
-                                decode_errors, record.has_overflow,
+                                decode_errors, record.has_overflow, record.overflow_pages,
                                 record.pagenumber, record.pagesource.name,
                                 record.cellnumber, record.pageoffset,
                                 offset, record.header.headersize,

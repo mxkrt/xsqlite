@@ -23,10 +23,13 @@ from ._sqlitemaster import SQLiteMaster
 from ._record import recordformat
 
 
-# namedtuple representing a rowid record some additional
-# metadata to locate the record in the database file or WAL
-_rowidrecord_t = _nt('rowidrecord', 'pagenum pageoffset pagesource '
-                                    'cellnum rowid header body')
+# namedtuple representing a rowid record with additional metadata
+_rowidrecord_t = _nt('rowidrecord', 'pagenumber pageoffset pagesource '
+                                    'cellnumber celloffset payloadoffset '
+                                    'inlinesize '
+                                    'has_overflow overflow_pages '
+                                    'payloadsize '
+                                    'rowid header body')
 
 # a namedtuple to represent cell overflow
 _overflow_t = _nt('overflow', 'data slack overflowpages')
@@ -399,6 +402,12 @@ class Database():
         return data[offset:offset + s.header.pagesize]
 
 
+    def get_page(s, pagenumber, ignore_wal=False):
+        ''' get the active page with given pagenumber '''
+
+        raise ValueError("placeholder, work in progress")
+
+
     def btreepage(s, pagenumber, ignore_wal=False):
         ''' Parse the page with given pagenumber as Btree Page
 
@@ -499,7 +508,7 @@ class Database():
         Yields:
         - page       : The parsed page object
         '''
- 
+
         def _fpages(pnum):
             ''' yields all freelist pages starting at the given trunkpage '''
 
@@ -621,7 +630,7 @@ class Database():
 
 
     def get_payload_overflow(s, cell):
-        ''' Get the payload overflow for the given parsed cell 
+        ''' Get the payload overflow for the given parsed cell
 
         Arguments:
         cell     : cell object (table_leaf_cell or index_leaf_cell)
@@ -725,10 +734,22 @@ class Database():
                 for rowid in sorted(page.rowidmap.keys()):
                     cnum = page.rowidmap[rowid]
                     cell = page.cells[cnum]
+                    if cell.first_overflow_page != None:
+                        has_overflow = True
+                        oflow = s.get_payload_overflow(cell)
+                        oflow_pages = oflow.overflowpages
+                    else:
+                        has_overflow = False
+                        oflow_pages = None
+                    inlinesize = len(cell.inline_payload)
                     pload = s.get_payload(cell)
                     rec = recordformat(pload, 0)
                     yield _rowidrecord_t(page.pagenumber, page.offset,
-                                         page.pagesource, cnum,
+                                         page.pagesource, cnum, cell.offset,
+                                         cell.inline_payload_offset,
+                                         inlinesize,
+                                         has_overflow, oflow_pages,
+                                         cell.payloadsize,
                                          rowid, rec.header, rec.body)
 
 
@@ -753,10 +774,21 @@ class Database():
         if rowid in page.rowidmap:
             cnum = page.rowidmap[rowid]
             cell = page.cells[cnum]
+            if cell.first_overflow_page != None:
+                has_overflow = True
+                oflow = s.get_payload_overflow(cell)
+                oflow_pages = oflow.overflowpages
+            else:
+                has_overflow = False
+                oflow_pages = None
+            inlinesize = len(cell.inline_payload)
             pload = s.get_payload(cell)
             rec = recordformat(pload, 0)
             return _rowidrecord_t(page.pagenumber, page.offset,
-                                  page.pagesource, cnum,
+                                  page.pagesource, cnum, cell.offset,
+                                  cell.inline_payload_offset, inlinesize,
+                                  has_overflow, oflow_pages,
+                                  cell.payloadsize,
                                   rowid, rec.header, rec.body)
 
 
