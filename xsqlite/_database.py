@@ -606,7 +606,7 @@ class Database():
         # a Table Btree Leaf page has no children
         if rootpage.pagetype == PageType.TableBtreeLeaf:
             if rowid not in rootpage.rowidmap:
-                msg = f'Btree points to page {rootpage.pagenum}, but no'
+                msg = f'Btree points to page {rootpage.pagenumber}, but no'
                 msg += f' allocated record with rowid {rowid} exists'
                 raise ValueError(msg)
             return rootpage
