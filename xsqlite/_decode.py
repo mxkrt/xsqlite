@@ -45,7 +45,7 @@ class BodyDecoder():
         - columns with TEXT affinity store everything as NULL, TEXT or BLOB, also
           numeric data. No conversion upon read-out is needed.
 
-        - columns with NUMERIC affinity can store in all 5 storage classes. Text is
+        - columns with NUMERIC affinity can store all 5 storage classes. Text is
           converted to REAL or INTEGER if NUMERIC data if possible (see link for
           rules). Experiments show that this is indeed the case and that even
           SQLite no longer 'remembers' that the original inserted value was TEXT
@@ -103,7 +103,7 @@ class RecordViewer():
         s.ipk_col = ipk_col
 
         # a simple view of a rowid record, consisting of only rowid and value dict
-        s._user_view = _nt('record', 'rowid values')
+        s._user_view = _nt('record', 'decode_errors rowid values')
 
         # a detailed view of a rowid record, including info on location and size
         s._detailed_view = _nt('record', 'recovered decode_errors has_overflow '
@@ -134,6 +134,11 @@ class RecordViewer():
         # decode the text fields according to text encoding
         values, errors = s.decoder.decode(record.body)
 
+        if len(errors) != 0:
+            decode_errors = True
+        else:
+            decode_errors = False
+
         # due to ALTER TABLE statements, we may have less values than columns
         # but not the other way around
         if len(values) > len(s.colnames):
@@ -151,7 +156,7 @@ class RecordViewer():
             unquoted_colname = n.lstrip('"\'[`').rstrip('"\']`')
             _values[unquoted_colname] = v
 
-        return s._user_view(record.rowid, _values)
+        return s._user_view(decode_errors, record.rowid, _values)
 
 
     def detailed_view(s, record):
@@ -165,40 +170,19 @@ class RecordViewer():
         there where decode_errors in any of the columns
         '''
 
-        # decode the text fields according to text encoding
-        values, errors = s.decoder.decode(record.body)
-
-        # due to ALTER TABLE statements, we may have less values than columns
-        # but not the other way around
-        if len(values) > len(s.colnames):
-            raise ValueError('more values than column definitions')
-
-        # replace NULL value in INTEGER PRIMARY KEY column with rowid
-        if s.ipk_col is not None:
-            values[s.ipk_col] = record.rowid
-
-        # store the values in an ordered dictionary
-        _values = _OD()
-        # we use zip here, because we may have less values than columns
-        for (n, v) in zip(s.colnames, values):
-            # remove the quotes from the column names
-            unquoted_colname = n.lstrip('"\'[`').rstrip('"\']`')
-            _values[unquoted_colname] = v
-
-        if len(errors) != 0:
-            decode_errors = True
-        else:
-            decode_errors = False
+        user_view = s.user_view(record)
 
         if hasattr(record, 'scan_type'):
             recovered = True
         else:
             recovered = False
 
-        return s._detailed_view(recovered, decode_errors, record.has_overflow,
-                                record.pagenumber, record.pagesource.name, record.cellnumber,
+        return s._detailed_view(recovered, user_view.decode_errors,
+                                record.has_overflow, record.pagenumber,
+                                record.pagesource.name, record.cellnumber,
                                 record.header.headersize, record.inlinesize,
-                                record.payloadsize, record.rowid, _values)
+                                record.payloadsize, user_view.rowid,
+                                user_view.values)
 
 
     def forensic_view(s, record):
