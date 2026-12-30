@@ -22,20 +22,6 @@ from ._float import sqlite3_float_to_text
 # sqlite3 native 'dump' command
 
 
-def create_table_statement(db, tablename):
-    ''' returns the CREATE TABLE statement for the given table
-
-    The CREATE TABLE is appended with semi-colon and newline, to make it
-    suitable to include in a database ".dump"
-
-    Arguments:
-    - db      : the parsed database object
-    - outfile : the path of the output file to use
-    '''
-    sql = db.sqlite_master.tables[tablename].master_record.sql
-    return sql+';\n'
-
-
 def insert_statements(db, tablename):
     ''' generates a sequence of INSERT INTO statements for given table
 
@@ -73,7 +59,10 @@ def tabledump(db, tablename):
     - outfile : the path of the output file to use
     '''
 
-    yield create_table_statement(db, tablename)
+    # yield the CREATE TABLE statement appended with semi-colon and newline
+    sql = f'{db.sqlite_master.tables[tablename].master_record.sql};\n'
+    yield sql
+
     for statement in insert_statements(db, tablename):
         yield statement
 
