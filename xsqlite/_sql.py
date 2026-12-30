@@ -427,9 +427,9 @@ _tbldef = _nt('tabledef', 'dbname tblname temp columns tblconstraints '
 _tbl_constraints = _nt('tableconstraints', 'primary_key unique other')
 
 # namedtuple for holding a parsed column definition
-_coldef = _nt('columndef', 'name coltype affinity primary pkey_sort '
-                           'pkey_autoincrement notnull unique default '
-                           'constraints')
+_column_t = _nt('column', 'name typename affinity primary pkey_sort '
+                          'pkey_autoincrement notnull unique default '
+                          'constraints')
 
 # namedtuple for holding info on the primary key column
 _pkey_col = _nt('pkey_col', 'colname sort')
@@ -693,7 +693,7 @@ def _integer_primary_key_col(columns, tblconst):
         pkcol = primary_key[0]
         pkey_sort = columns[pkcol].pkey_sort
         pkey_auto = columns[pkcol].pkey_autoincrement
-        if columns[pkcol].coltype.upper() != 'INTEGER':
+        if columns[pkcol].typename.upper() != 'INTEGER':
             is_ipk = False
         if pkey_sort == 'DESC':
             is_ipk = False
@@ -714,7 +714,7 @@ def _integer_primary_key_col(columns, tblconst):
         # INTEGER PRIMARY KEY can only be a single column
         if len(pcolnums) == 1:
             # now if typename is 'INTEGER', this is IPK column
-            if columns[pcolnums[0]].coltype.upper() == 'INTEGER':
+            if columns[pcolnums[0]].typename.upper() == 'INTEGER':
                 ipk_column = pcolnums[0]
     else:
         raise ValueError('more than one PRIMARY KEYs found')
@@ -768,8 +768,8 @@ def _column_definition(colelement):
                 # other constraints added as string for now
                 other.append(cc.string)
 
-    return _coldef(colname, typename, affinity, primary, pksort, pkauto,
-                   notnull, unique, default, other)
+    return _column_t(colname, typename, affinity, primary, pksort, pkauto,
+                     notnull, unique, default, other)
 
 
 def _affinity(type_name):

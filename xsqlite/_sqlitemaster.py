@@ -107,24 +107,6 @@ class SQLiteMasterRecord():
             s.ipk_column = tbldef.ipk_column
 
 
-class Column():
-    ''' class that represent a column in a Table '''
-
-    def __init__(s, sql_parsed_columndef):
-        ''' initialize a Column object from the given parsed column definition '''
-
-        s.name = sql_parsed_columndef.name
-        s.typename = sql_parsed_columndef.coltype
-        s.affinity = sql_parsed_columndef.affinity
-        s.notnull = sql_parsed_columndef.notnull
-        s.unique = sql_parsed_columndef.unique
-        s.default = sql_parsed_columndef.default
-        s.primary = sql_parsed_columndef.primary
-        s.pkey_sort = sql_parsed_columndef.pkey_sort
-        s.pkey_autoincrement = sql_parsed_columndef.pkey_autoincrement
-        s.constraints = sql_parsed_columndef.constraints
-
-
 class Table():
     ''' class that represents a the structure of a table an SQLite3 database
 
@@ -143,8 +125,8 @@ class Table():
         s.name = sqlite_master_record.name
         s.rootpage = sqlite_master_record.rootpage
 
-        # reduce column definition to a subset of fields
-        s.columns = [Column(c) for c in sqlite_master_record.columns]
+        # store list of column definitions in Table object for convenience
+        s.columns = sqlite_master_record.columns
 
         s.ipk_col = sqlite_master_record.ipk_column
         s.withoutrowid = sqlite_master_record.withoutrowid
